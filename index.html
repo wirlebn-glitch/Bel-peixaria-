@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bel Peixaria</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #0b0f14;
+    color: white;
+}
+header {
+    background: #0077b6;
+    padding: 15px;
+    text-align: center;
+    font-size: 20px;
+}
+#dataHora {
+    text-align: center;
+    color: #90e0ef;
+    margin-top: 5px;
+    font-weight: bold;
+}
+.container { padding: 15px; }
+h3 { margin-top: 25px; }
+
+input, textarea {
+    width: 100%;
+    padding: 10px;
+    margin-top: 8px;
+    border-radius: 10px;
+    border: none;
+}
+
+button {
+    width: 100%;
+    margin-top: 6px;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: #00b4d8;
+    color: black;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.delete {
+    background: #e63946;
+    color: white;
+}
+
+.box {
+    background: #111;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 10px;
+}
+
+.item {
+    border-bottom: 1px solid #333;
+    padding: 8px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.total {
+    color: #00e5ff;
+    font-weight: bold;
+}
+.alerta {
+    color: #ff6b6b;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<header>Bel Peixaria 🐟</header>
+<div id="dataHora"></div>
+
+<div class="container">
+
+<h3>📦 Controle de Estoque</h3>
+<input id="nomeEstoque" placeholder="Nome do produto">
+<input id="entradaEstoque" type="number" placeholder="Entrada (kg)">
+<button onclick="addEstoque()">+ Entrada</button>
+
+<input id="saidaEstoque" type="number" placeholder="Saída (kg)">
+<button onclick="subEstoque()">- Saída</button>
+
+<div id="listaEstoque" class="box"></div>
+
+<h3>🐟 Produção</h3>
+<input id="nomeProd" placeholder="Nome do produto">
+<input id="entradaProd" type="number" placeholder="Entrada">
+<button onclick="addProd()">+ Entrada</button>
+
+<input id="saidaProd" type="number" placeholder="Saída">
+<button onclick="subProd()">- Saída</button>
+
+<div id="listaProd" class="box"></div>
+
+<h3>💰 Contas a Pagar</h3>
+<input id="nomeConta" placeholder="Nome da conta">
+<input id="valorConta" type="number" placeholder="Valor">
+<input id="dataConta" type="date">
+<button onclick="addConta()">Adicionar Conta</button>
+
+<div id="listaContas" class="box"></div>
+
+<h3>🇯🇵 Tradutor PT → JP</h3>
+<textarea id="texto" placeholder="Digite em português"></textarea>
+<button onclick="traduzir()">Traduzir</button>
+<button onclick="abrirGoogle()">🌍 Abrir no Google Tradutor</button>
+
+<div id="traducao" class="box"></div>
+
+</div>
+
+<script>
+
+// ===== DADOS =====
+let estoque = JSON.parse(localStorage.getItem("estoque")) || {};
+let producao = JSON.parse(localStorage.getItem("producao")) || {};
+let contas = JSON.parse(localStorage.getItem("contas")) || [];
+
+function salvar() {
+    localStorage.setItem("estoque", JSON.stringify(estoque));
+    localStorage.setItem("producao", JSON.stringify(producao));
+    localStorage.setItem("contas", JSON.stringify(contas));
+}
+
+// ===== SEGURANÇA: ESCAPE HTML =====
+function escapeHTML(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+    });
+}
+
+// ===== DATA E HORA =====
+function atualizarDataHora() {
+    let agora = new Date();
+    let dataHoraDiv = document.getElementById("dataHora");
+    if (dataHoraDiv) {
+        dataHoraDiv.innerText =
+            agora.toLocaleDateString("pt-BR") + " ⏰ " +
+            agora.toLocaleTimeString("pt-BR");
+    }
+}
+setInterval(atualizarDataHora, 1000);
+
+// ===== ESTOQUE =====
+function removerEstoque(nome) {
+    if (!confirm(`Excluir "${nome}" do estoque?`)) return;
+    delete estoque[nome];
+    salvar();
+    renderEstoque();
+}
+
+function renderEstoque() {
+    let lista = document.getElementById("listaEstoque");
+    if (!lista) return;
+    lista.innerHTML = "";
+    for (let n in estoque) {
+        lista.innerHTML += `
+        <div class="item">
+            <span>${escapeHTML(n)}</span>
+            <span class="total">${estoque[n]} kg</span>
+            <button class="delete" onclick="removerEstoque('${escapeHTML(n)}')">Excluir</button>
+        </div>`;
+    }
+}
+
+function addEstoque() {
+    let n = document.getElementById("nomeEstoque").value.trim();
+    let v = parseFloat(document.getElementById("entradaEstoque").value);
+    if (!n || isNaN(v) || v <= 0) {
+        alert("Digite um nome e um valor de entrada válido (maior que zero)");
+        return;
+    }
+    estoque[n] = (estoque[n] || 0) + v;
+    salvar();
+    renderEstoque();
+    document.getElementById("entradaEstoque").value = "";
+}
+
+function subEstoque() {
+    let n = document.getElementById("nomeEstoque").value.trim();
+    let v = parseFloat(document.getElementById("saidaEstoque").value);
+    if (!n || isNaN(v) || v <= 0) {
+        alert("Digite um nome e um valor de saída válido (maior que zero)");
+        return;
+    }
+    let atual = estoque[n] || 0;
+    if (atual - v < 0) {
+        alert(`Estoque insuficiente. Disponível: ${atual} kg`);
+        return;
+    }
+    estoque[n] = atual - v;
+    salvar();
+    renderEstoque();
+    document.getElementById("saidaEstoque").value = "";
+}
+
+// ===== PRODUÇÃO =====
+function removerProducao(nome) {
+    if (!confirm(`Excluir "${nome}" da produção?`)) return;
+    delete producao[nome];
+    salvar();
+    renderProd();
+}
+
+function renderProd() {
+    let lista = document.getElementById("listaProd");
+    if (!lista) return;
+    lista.innerHTML = "";
+    for (let n in producao) {
+        lista.innerHTML += `
+        <div class="item">
+            <span>${escapeHTML(n)}</span>
+            <span class="total">${producao[n]} un</span>
+            <button class="delete" onclick="removerProducao('${escapeHTML(n)}')">Excluir</button>
+        </div>`;
+    }
+}
+
+function addProd() {
+    let n = document.getElementById("nomeProd").value.trim();
+    let v = parseFloat(document.getElementById("entradaProd").value);
+    if (!n || isNaN(v) || v <= 0) {
+        alert("Digite um nome e valor de entrada válido (maior que zero)");
+        return;
+    }
+    producao[n] = (producao[n] || 0) + v;
+    salvar();
+    renderProd();
+    document.getElementById("entradaProd").value = "";
+}
+
+function subProd() {
+    let n = document.getElementById("nomeProd").value.trim();
+    let v = parseFloat(document.getElementById("saidaProd").value);
+    if (!n || isNaN(v) || v <= 0) {
+        alert("Digite um nome e valor de saída válido (maior que zero)");
+        return;
+    }
+    let atual = producao[n] || 0;
+    if (atual - v < 0) {
+        alert(`Produção insuficiente. Disponível: ${atual} un`);
+        return;
+    }
+    producao[n] = atual - v;
+    salvar();
+    renderProd();
+    document.getElementById("saidaProd").value = "";
+}
+
+// ===== CONTAS =====
+function removerConta(index) {
+    if (!confirm(`Remover esta conta?`)) return;
+    contas.splice(index, 1);
+    salvar();
+    renderContas();
+}
+
+function addConta() {
+    let nome = document.getElementById("nomeConta").value.trim();
+    let valor = parseFloat(document.getElementById("valorConta").value);
+    let data = document.getElementById("dataConta").value;
+
+    if (!nome || isNaN(valor) || valor <= 0 || !data) {
+        alert("Preencha todos os campos corretamente (valor maior que zero)");
+        return;
+    }
+
+    contas.push({ nome, valor, data });
+    salvar();
+    renderContas();
+    document.getElementById("nomeConta").value = "";
+    document.getElementById("valorConta").value = "";
+    document.getElementById("dataConta").value = "";
+}
+
+function renderContas() {
+    let lista = document.getElementById("listaContas");
+    if (!lista) return;
+    lista.innerHTML = "";
+    let hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);  // Zera horário para comparação justa
+
+    let tocouAlerta = false;  // Evita múltiplos beeps na mesma renderização
+
+    contas.forEach((c, i) => {
+        let venc = new Date(c.data);
+        venc.setHours(0, 0, 0, 0);
+        let diff = (venc - hoje) / (1000 * 60 * 60 * 24);
+        let alerta = (diff <= 1 && diff >= 0) ? "alerta" : "";
+
+        // Toca beep apenas uma vez se houver conta vencendo em até 1 dia (incluindo atrasadas)
+        if (diff <= 1 && !tocouAlerta) {
+            beep();
+            tocouAlerta = true;
+        }
+
+        lista.innerHTML += `
+        <div class="item ${alerta}">
+            <span>${escapeHTML(c.nome)} - R$ ${c.valor}</span>
+            <span>Vence: ${venc.toLocaleDateString("pt-BR")}</span>
+            <button class="delete" onclick="removerConta(${i})">Excluir</button>
+        </div>`;
+    });
+}
+
+// ===== SOM =====
+function beep() {
+    try {
+        let ctx = new (window.AudioContext || window.webkitAudioContext)();
+        let osc = ctx.createOscillator();
+        osc.frequency.setValueAtTime(800, ctx.currentTime);
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.2);
+    } catch(e) {
+        console.log("Áudio não suportado");
+    }
+}
+
+// ===== TRADUTOR =====
+function traduzir() {
+    let texto = document.getElementById("texto").value;
+    if (!texto.trim()) {
+        document.getElementById("traducao").innerText = "Digite algo para traduzir.";
+        return;
+    }
+    fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=ja&dt=t&q=" + encodeURIComponent(texto))
+    .then(r => r.json())
+    .then(d => {
+        let traducao = d[0].map(x => x[0]).join("");
+        document.getElementById("traducao").innerText = traducao;
+    })
+    .catch(() => {
+        document.getElementById("traducao").innerText = "Erro na tradução. Tente novamente.";
+    });
+}
+
+function abrirGoogle() {
+    let texto = encodeURIComponent(document.getElementById("texto").value);
+    window.open("https://translate.google.com/?sl=pt&tl=ja&text=" + texto, "_blank");
+}
+
+// ===== INICIALIZAÇÃO =====
+renderEstoque();
+renderProd();
+renderContas();
+atualizarDataHora();
+
+</script>
+
+</body>
+</html>
